@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LimeRescue — AI Audio Restoration</title>
+<link rel="icon" type="image/png" href="/static/favicon.png">
+<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+<meta name="theme-color" content="#0f766e">
+<meta name="description" content="Restore compressed and low-bitrate music with AI. Upload MP3, WMA, AAC and download a clean FLAC.">
+<style>
+:root {
+  --bg: #07110e;
+  --card: #0d1a16;
+  --border: #1e3a32;
+  --text: #ecfdf5;
+  --muted: #86a89a;
+  --accent: #34d399;
+  --accent2: #10b981;
+  --danger: #f87171;
+  --warn: #fbbf24;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 2rem 1rem 3rem;
+  background-image:
+    radial-gradient(ellipse 90% 60% at 50% -30%, rgba(16,185,129,0.18), transparent),
+    radial-gradient(ellipse 50% 40% at 100% 100%, rgba(52,211,153,0.06), transparent);
+}
+.brand {
+  display: flex; align-items: center; gap: .9rem;
+  margin-bottom: 1.75rem; margin-top: .5rem;
+}
+.brand img {
+  width: 48px; height: 48px; border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(16,185,129,.25);
+}
+.brand h1 {
+  font-size: 1.65rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1;
+}
+.brand .tag { color: var(--muted); font-size: .92rem; margin-top: .2rem; }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 1.75rem;
+  width: 100%; max-width: 520px;
+  box-shadow: 0 30px 60px -20px rgba(0,0,0,.55);
+}
+
+.drop {
+  border: 2px dashed var(--border);
+  border-radius: 14px;
+  padding: 2.25rem 1.25rem;
+  text-align: center;
+  transition: border-color .2s, background .2s, transform .15s;
+  cursor: pointer;
+  user-select: none;
+}
+.drop.drag, .drop:hover {
+  border-color: var(--accent2);
+  background: rgba(16,185,129,.07);
+}
+.drop strong { display: block; font-size: 1.05rem; margin-bottom: .35rem; }
+.drop p { color: var(--muted); font-size: .88rem; line-height: 1.45; margin-top: .35rem; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: .45rem;
+  background: linear-gradient(180deg, var(--accent), var(--accent2));
+  color: #042f1e; font-weight: 700;
+  border: none; border-radius: 11px; padding: .8rem 1.4rem;
+  font-size: .95rem; cursor: pointer;
+  box-shadow: 0 6px 18px rgba(16,185,129,.28);
+  transition: filter .15s, transform .1s;
+}
+.btn:hover { filter: brightness(1.08); }
+.btn:active { transform: scale(.98); }
+.btn:disabled { opacity: .55; cursor: not-allowed; filter: none; box-shadow: none; }
+.btn-secondary {
+  background: transparent; color: var(--text);
+  border: 1px solid var(--border); box-shadow: none; font-weight: 600;
+}
+.btn-secondary:hover { background: rgba(255,255,255,.04); filter: none; }
+
+#file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+.status {
+  margin-top: 1.15rem;
+  font-size: .92rem;
+  color: var(--muted);
+  min-height: 1.35em;
+  line-height: 1.4;
+}
+.status.err { color: var(--danger); }
+.status.ok { color: var(--accent); }
+
+.bar-wrap {
+  margin-top: .85rem;
+  height: 7px;
+  background: var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+  display: none;
+}
+.bar {
+  height: 100%; width: 0%;
+  background: linear-gradient(90deg, var(--accent2), var(--accent));
+  transition: width .35s ease;
+  border-radius: 4px;
+}
+
+.actions {
+  margin-top: 1.15rem;
+  display: none;
+  gap: .6rem;
+  flex-wrap: wrap;
+}
+.actions.show { display: flex; }
+
+.meta {
+  margin-top: 1rem;
+  font-size: .8rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.limits {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+  font-size: .78rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+footer {
+  margin-top: 2.25rem;
+  color: var(--muted);
+  font-size: .8rem;
+  text-align: center;
+  line-height: 1.55;
+  max-width: 520px;
+}
+footer .model { color: var(--accent); font-weight: 600; }
+</style>
+</head>
+<body>
+
+<div class="brand">
+  <img src="/static/favicon.png" width="48" height="48" alt="LimeRescue">
+  <div>
+    <h1>LimeRescue</h1>
+    <div class="tag">AI restoration for compressed &amp; low-bitrate audio</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="drop" id="drop" role="button" tabindex="0" aria-label="Upload audio file">
+    <strong>Drop an audio file here</strong>
+    <button class="btn" id="pick" type="button" style="margin-top:.9rem">Choose file</button>
+    <p>MP3, WMA, AAC, M4A, OGG, Opus, FLAC, WAV…</p>
+    <p>Restored output is 48&nbsp;kHz FLAC</p>
+  </div>
+  <input type="file" id="file" accept="audio/*,video/*,.mp3,.wma,.aac,.m4a,.ogg,.oga,.opus,.flac,.wav,.aiff,.ac3,.ape,.wv">
+
+  <div class="status" id="status" aria-live="polite"></div>
+  <div class="bar-wrap" id="barwrap"><div class="bar" id="bar"></div></div>
+
+  <div class="actions" id="actions">
+    <a class="btn" id="download" href="#" download>Download restored FLAC</a>
+    <button class="btn btn-secondary" id="again" type="button">Restore another</button>
+  </div>
+
+  <div class="meta" id="meta"></div>
+  <div class="limits" id="limits">Loading server status…</div>
+</div>
+
+<footer>
+  <div>Model: <span class="model" id="modelinfo">…</span></div>
+  <div style="margin-top:.35rem">Public demo · uploads are processed and then deleted</div>
+</footer>
+
+<script>
+(function () {
+  const drop = document.getElementById('drop');
+  const fileInput = document.getElementById('file');
+  const pick = document.getElementById('pick');
+  const statusEl = document.getElementById('status');
+  const bar = document.getElementById('bar');
+  const barwrap = document.getElementById('barwrap');
+  const actions = document.getElementById('actions');
+  const download = document.getElementById('download');
+  const again = document.getElementById('again');
+  const meta = document.getElementById('meta');
+  const limits = document.getElementById('limits');
+  const modelinfo = document.getElementById('modelinfo');
+
+  let busy = false;
+
+  function setStatus(text, kind) {
+    statusEl.textContent = text || '';
+    statusEl.className = 'status' + (kind === 'err' ? ' err' : kind === 'ok' ? ' ok' : '');
+  }
+
+  function errText(data, fallback) {
+    if (!data) return fallback || 'Request failed';
+    const d = data.detail;
+    if (typeof d === 'string') return d;
+    if (Array.isArray(d) && d.length) {
+      return d.map(x => x.msg || x.message || JSON.stringify(x)).join('; ');
+    }
+    if (data.message) return data.message;
+    if (data.error) return data.error;
+    return fallback || 'Request failed';
+  }
+
+  function resetUi() {
+    busy = false;
+    pick.disabled = false;
+    actions.classList.remove('show');
+    barwrap.style.display = 'none';
+    bar.style.width = '0%';
+    meta.textContent = '';
+    setStatus('');
+    fileInput.value = '';
+  }
+
+  pick.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!busy) fileInput.click();
+  });
+  drop.addEventListener('click', () => { if (!busy) fileInput.click(); });
+  drop.addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && !busy) { e.preventDefault(); fileInput.click(); }
+  });
+
+  ['dragenter', 'dragover'].forEach(ev => {
+    drop.addEventListener(ev, e => { e.preventDefault(); e.stopPropagation(); drop.classList.add('drag'); });
+  });
+  ['dragleave', 'drop'].forEach(ev => {
+    drop.addEventListener(ev, e => { e.preventDefault(); e.stopPropagation(); drop.classList.remove('drag'); });
+  });
+  drop.addEventListener('drop', e => {
+    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) start(f);
+  });
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files && fileInput.files[0]) start(fileInput.files[0]);
+  });
+  again.addEventListener('click', resetUi);
+
+  // status
+  fetch('/api/status')
+    .then(r => r.json())
+    .then(d => {
+      const m = d.model || {};
+      modelinfo.textContent = (m.model_id || 'model') + (m.device ? ' · ' + m.device : '');
+      const lim = d.limits || {};
+      const parts = [];
+      if (lim.max_upload_seconds) parts.push('max ~' + Math.round(lim.max_upload_seconds / 60) + ' min per file');
+      if (lim.max_upload_mb) parts.push(lim.max_upload_mb + ' MB limit');
+      if (lim.rate_limit_songs) parts.push(lim.rate_limit_songs + ' files / ' + (lim.rate_limit_window_s || 3600) + 's');
+      limits.textContent = parts.length ? parts.join(' · ') : 'Ready';
+    })
+    .catch(() => {
+      modelinfo.textContent = 'unavailable';
+      limits.textContent = 'Could not reach API status';
+    });
+
+  async function start(f) {
+    if (busy) return;
+    if (!f) return;
+    busy = true;
+    pick.disabled = true;
+    actions.classList.remove('show');
+    meta.textContent = '';
+    setStatus('Uploading ' + f.name + '…');
+    barwrap.style.display = 'block';
+    bar.style.width = '8%';
+
+    const fd = new FormData();
+    fd.append('file', f, f.name);
+
+    try {
+      const r = await fetch('/api/restore', { method: 'POST', body: fd });
+      let data = null;
+      try { data = await r.json(); } catch (_) {}
+      if (!r.ok) throw new Error(errText(data, r.status + ' ' + r.statusText));
+
+      const jobId = data && data.job_id;
+      if (!jobId) throw new Error('Server did not return a job id');
+
+      setStatus('Processing…');
+      bar.style.width = '15%';
+
+      for (;;) {
+        await new Promise(res => setTimeout(res, 800));
+        const jr = await fetch('/api/job/' + encodeURIComponent(jobId));
+        let j = null;
+        try { j = await jr.json(); } catch (_) {}
+        if (!jr.ok) throw new Error(errText(j, 'Job status failed'));
+
+        const p = typeof j.progress === 'number' ? j.progress : 0;
+        bar.style.width = Math.max(15, Math.min(99, p * 100)) + '%';
+        setStatus(j.message || j.status || 'Processing…');
+
+        if (j.status === 'done') {
+          bar.style.width = '100%';
+          setStatus('Restoration complete', 'ok');
+          download.href = '/api/download/' + encodeURIComponent(jobId);
+          download.download = (f.name.replace(/\.[^.]+$/, '') || 'audio') + '_limerescue.flac';
+          actions.classList.add('show');
+          if (j.meta) {
+            const bits = [];
+            if (j.meta.duration != null) bits.push(Number(j.meta.duration).toFixed(1) + 's audio');
+            if (j.meta.channels != null) bits.push(j.meta.channels + ' ch');
+            if (j.meta.device) bits.push(String(j.meta.device));
+            if (j.meta.seconds != null) bits.push(Number(j.meta.seconds).toFixed(1) + 's process');
+            meta.textContent = bits.join(' · ');
+          }
+          busy = false;
+          pick.disabled = false;
+          return;
+        }
+        if (j.status === 'error') {
+          throw new Error(j.error || j.message || 'Restoration failed');
+        }
+      }
+    } catch (e) {
+      setStatus(e && e.message ? e.message : String(e), 'err');
+      barwrap.style.display = 'none';
+      busy = false;
+      pick.disabled = false;
+    }
+  }
+})();
+</script>
+</body>
+</html>

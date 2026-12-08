@@ -1,0 +1,14 @@
+# LimeRescue 1.0.0 dependencies
+# Python 3.11 or 3.12 recommended
+
+torch>=2.1.0
+torchaudio>=2.1.0
+numpy>=1.24
+PySide6>=6.5
+fastapi>=0.110
+python-multipart>=0.0.9
+uvicorn[standard]>=0.27
+py7zr>=0.21
+psutil>=5.9
+# FFmpeg must be installed separately and available on PATH
+# (or place binaries in LimeRescue/ffmpeg/bin/)
