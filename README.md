@@ -1,12 +1,9 @@
-# LimeRescue 1.0.0
+# LimeRescue 
 
 **AI-powered audio restoration** for heavily compressed, low-bitrate, or downsampled music.
 
 LimeRescue trains a real neural network on *your* music library. It learns to map artificially degraded audio (real codec encodes + resampling) back toward the clean original, then serves the model through a local web interface.
 
-> This is a complete Version 1.0 release — not a prototype. Train, export, import, and restore end-to-end.
-
----
 
 ## Features
 
